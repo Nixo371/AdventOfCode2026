@@ -47,6 +47,9 @@ char* get_next_line(FILE* file) {
 		if (line_size >= max_line_size) {
 			max_line_size *= 2;
 			line = realloc(line, max_line_size);
+			if (line == NULL) {
+				perror("realloc");
+			}
 		}
 
 		if (line[line_size - 1] == '\n') {
