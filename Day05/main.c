@@ -48,15 +48,22 @@ void print_button(Button* button) {
 // [*9] -> this function gets "*9"
 Button* parse_button(char* line, int len) {
 	Button* button = (Button *) malloc(sizeof(Button));
+	button->op = APPEND;
+	button->a = 0;
+	button->b = 0;
 
 	switch (line[0]) {
 		case '*':
 			button->op = MULTIPLY;
-			button->a = atoi(strndup(line + 1, len - 1));
+			char* a_str_mul = strndup(line + 1, len - 1);
+			button->a = atoi(a_str_mul);
+			free(a_str_mul);
 			break;
 		case '/':
 			button->op = DIVIDE;
-			button->a = atoi(strndup(line + 1, len - 1));
+			char* a_str_div = strndup(line + 1, len - 1);
+			button->a = atoi(a_str_div);
+			free(a_str_div);
 			break;
 		case 'o':
 			button->op = OCTAL;
@@ -68,8 +75,12 @@ Button* parse_button(char* line, int len) {
 			for (int i = 0; i < len; i++) {
 				if (line[i] == '-') {
 					button->op = REPLACE;
-					button->a = atoi(strndup(line, i));
-					button->b = atoi(strndup(line + i + 2, len - i - 2));
+					char* a_str = strndup(line, i);
+					char* b_str = strndup(line + i + 2, len - i - 2);
+					button->a = atoi(a_str);
+					button->b = atoi(b_str);
+					free(a_str);
+					free(b_str);
 					break;
 				}
 			}
@@ -77,7 +88,9 @@ Button* parse_button(char* line, int len) {
 				break;
 			}
 			button->op = APPEND;
-			button->a = atoi(strndup(line, len));
+			char* a_str_app = strndup(line, len);
+			button->a = atoi(a_str_app);
+			free(a_str_app);
 			break;
 	}
 
@@ -150,29 +163,33 @@ int button_octal(int n) {
 }
 
 int press_button(int n, Button* button) {
+	int new_n = n;
 	switch (button->op) {
 		case APPEND:
-			n *= 10;
-			n += button->a;
+			new_n *= 10;
+			new_n += button->a;
 			break;
 		case MULTIPLY:
-			n *= button->a;
+			new_n *= button->a;
 			break;
 		case DIVIDE:
-			n /= button->a;
+			new_n /= button->a;
 			break;
 		case REPLACE:
-			n = button_replace(n, button->a, button->b);
+			new_n = button_replace(new_n, button->a, button->b);
 			break;
 		case OCTAL:
-			n = button_octal(n);
+			new_n = button_octal(new_n);
 			break;
 		case BACKSPACE:
-			n /= 10;
+			new_n /= 10;
 			break;
 	}
 
-	return (n);
+	if (new_n > 9999) {
+		return (n);
+	}
+	return (new_n);
 }
 
 int recurse(int** permutations, int permutation_count, int* values, int count, int length, int* buffer, int i) {
@@ -205,8 +222,23 @@ int** get_all_permutations(int* possible_values, int possible_value_count, int l
 
 	int* buffer = (int *) calloc(length, sizeof(int));
 	recurse(permutations, 0, possible_values, possible_value_count, length, buffer, 0);
+	free(buffer);
 
 	return (permutations);
+}
+
+void free_permutations(int** permutations, int permutation_count) {
+	for (int i = 0; i < permutation_count; i++) {
+		free(permutations[i]);
+	}
+	free(permutations);
+}
+
+void free_buttons(Button** buttons, int button_count) {
+	for (int i = 0; i < button_count; i++) {
+		free(buttons[i]);
+	}
+	free(buttons);
 }
 
 void print_permutations(int** permutations, int count, int length) {
@@ -239,40 +271,69 @@ int main(int argc, char *argv[]) {
 
 	int button_count = 0;
 	Button** buttons = parse_buttons(line, &button_count);
-	print_button(buttons[0]);
-	printf("---\n");
+	free(line);
 
 	int* values = (int *) calloc(button_count, sizeof(int));
 	for (int i = 0; i < button_count; i++) {
 		values[i] = i;
 	}
 
-	int max_reachable = 1000; // in case we need to expand, yes this is awful
-	int* reachable_numbers = (int *) calloc(max_reachable + 1, sizeof(int));
-	for (int i = 1; i <= 3; i++) {
-		int button_order_count = 0;
-		int** button_orders = get_all_permutations(values, button_count, i, &button_order_count);
+	int max_n = 10000; // its actually 9999 but it makes loops easier
+	int max_button_length = 10; // what we assume is the longest string of button presses needed to reach all possible numbers (it's not but...)
+	// list of numbers reachable with length i so the first list is length 1 with the only element being 0
+	// 2nd list is all numbers reached by pressing each button (copies are excluded since they're actually not going to be lists they're going to be "sets" since we know they'll never exceed 9999)
+	// etc
+	int** reachable_numbers = (int **) calloc(max_button_length, sizeof(int *));
+	for (int i = 0; i < max_button_length; i++) {
+		reachable_numbers[i] = (int *) calloc(max_n, sizeof(int)); // we assume this initializes to 0
+	}
+	reachable_numbers[0][0] = 1;
 
-		// print_permutations(button_orders, button_order_count, i);
-		for (int order = 0; order < button_order_count; order++) {
-			int n = calculate_result(buttons, button_orders[order], i);
-			if (n > max_reachable) {
-				max_reachable = n;
-				reachable_numbers = (int *) realloc(reachable_numbers, (max_reachable + 1) * sizeof(int));
+	int* global_reachable_numbers = (int *) calloc(max_n, sizeof(int));
+	global_reachable_numbers[0] = 1;
+
+	int new_numbers = 0;
+	int length = 1;
+	do {
+		new_numbers = 0;
+
+		// get all numbers possible from previous length and try all the buttons from that
+		for (int i = 0; i < max_n; i++) {
+			if (reachable_numbers[length - 1][i] == 0) {
+				continue;
 			}
 
-			reachable_numbers[n] = 1;
+			for (int j = 0; j < button_count; j++) {
+				int n = press_button(i, buttons[j]);
+
+				reachable_numbers[length][n] = 1;
+				if (global_reachable_numbers[n] != 1) {
+					new_numbers += 1;
+				}
+				global_reachable_numbers[n] = 1;
+			}
 		}
-	}
+
+		printf("New numbers reached with length %d: %d\n", length, new_numbers);
+		length += 1;
+		if (length >= max_button_length) {
+			max_button_length *= 2;
+			reachable_numbers = (int **) realloc(reachable_numbers, max_button_length * sizeof(int *));
+			for (int i = max_button_length / 2; i < max_button_length; i++) {
+				reachable_numbers[i] = (int *) calloc(max_n, sizeof(int)); // we assume this initializes to 0
+			}
+		}
+	} while (new_numbers > 0);
 
 	int total = 0;
 	printf("Reachable numbers:\n");
-	for (int i = 0; i < max_reachable + 1; i++) {
-		if (reachable_numbers[i] == 1) {
-			printf("%d\n", i);
+	for (int i = 0; i < max_n; i++) {
+		if (global_reachable_numbers[i] == 1) {
 			total += i;
 		}
 	}
 
-	printf("Part 1: %d\n", total);
+	printf("Part 2: %d\n", total);
+
+	fclose(input);
 }
