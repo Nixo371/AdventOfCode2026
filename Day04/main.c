@@ -139,7 +139,7 @@ int calculate_min_instructions(char* line, char* used_symbols, int unique_symbol
 				}
 			}
 		}
-		// printf("Could not find a permutation of length %d for '%s' that worked\n", len, line);
+		// printf("Could not find a permutation of length %d that worked\n", len);
 	}
 	printf("UH OH\n");
 	return (0);

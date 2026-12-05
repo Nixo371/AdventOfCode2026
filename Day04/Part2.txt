@@ -1,0 +1,24 @@
+I think the solution is taking the whole string and working through each modulo to see if all the symbols line up
+
+Example:
+
+??bg?v??
+
+First we check the single modulo:
+? - good so far, no conflict
+? - ^
+b - establish that if the solution is 1 long, it must be all b's
+g - the solution cannot be 1 long, we try for 2
+
+?? - good so far
+bg - first position must be b, second position must be g
+?v - first posiiton is fine, second position does not work, we move to modulo 3
+
+??b - good so far, 3rd position must be a b
+g?v - 1st position must be a g, 2nd can be anything, conflict on 3rd position, we move to mod 4
+
+??bg - good so far, establish positions 3 and 4 as b and g, respectively
+?v?? - no conflicts, 2nd position must be v
+
+since we reach the end of the string we know the shortest solution is 4 and if need be, we can extract the solution:
+?vbg (anything works in the '?')
