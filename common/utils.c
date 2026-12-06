@@ -41,12 +41,12 @@ char* get_next_line(FILE* file) {
 	int line_size = 0;
 	int max_line_size = 64;
 	
-	char* line = (char *) malloc(max_line_size * sizeof(char));
+	char* line = (char *) calloc(max_line_size, sizeof(char));
 	while (fread(line + line_size, 1, sizeof(char), file)) {
 		line_size += 1;
 		if (line_size >= max_line_size) {
 			max_line_size *= 2;
-			line = realloc(line, max_line_size);
+			line = realloc(line, max_line_size * sizeof(char));
 			if (line == NULL) {
 				perror("realloc");
 			}
@@ -71,7 +71,7 @@ char* get_next_line(FILE* file) {
 		exit(EXIT_FAILURE);
 	}
 
-	line = realloc(line, line_size + 1);
+	line = realloc(line, (line_size + 1) * sizeof(char));
 	line[line_size] = '\0';
 
 	return (line);
